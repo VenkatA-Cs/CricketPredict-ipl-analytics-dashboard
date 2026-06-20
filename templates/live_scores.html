@@ -1,0 +1,160 @@
+{% extends 'base.html' %}
+{% set active='live' %}
+{% block content %}
+
+<div class="two-col">
+
+  <!-- ── LEFT: LIVE + UPCOMING ── -->
+  <div>
+
+    <div class="section-label">🔴 Live Matches</div>
+    {% if live_matches %}
+      {% for m in live_matches %}
+      <div class="match-card" id="live-card">
+        <div class="match-card-head">
+          <span class="live-badge"><span class="live-dot"></span> LIVE</span>
+          <span style="font-size:.75rem;color:var(--text-light)">Auto-refresh: <span id="refresh-timer">10</span>s</span>
+        </div>
+
+        <div class="match-teams">
+          <div class="match-team">
+            <img src="/static/logos/{{ m.abbr1 }}.png" alt="{{ m.abbr1 }}">
+            <div class="mt-name">{{ m.abbr1 }}</div>
+          </div>
+          <div class="match-vs">VS</div>
+          <div class="match-team">
+            <img src="/static/logos/{{ m.abbr2 }}.png" alt="{{ m.abbr2 }}">
+            <div class="mt-name">{{ m.abbr2 }}</div>
+          </div>
+        </div>
+
+        <div class="match-score-line">{{ m.innings1 }}</div>
+        <div class="match-score-line">{{ m.innings2 }}</div>
+
+        <div class="over-balls">
+          {% for b in m.current_over_balls %}
+            {% if b == '6' %}
+              <div class="ball-pill six">{{ b }}</div>
+            {% elif b == 'W' %}
+              <div class="ball-pill wicket">{{ b }}</div>
+            {% else %}
+              <div class="ball-pill">{{ b }}</div>
+            {% endif %}
+          {% endfor %}
+        </div>
+
+        <div class="match-summary">🎯 {{ m.summary }}</div>
+        <div class="match-venue">📍 {{ m.venue }}</div>
+      </div>
+      {% endfor %}
+    {% else %}
+      <div class="panel" style="padding:24px;text-align:center;color:var(--text-dim)">No live matches right now.</div>
+    {% endif %}
+
+    <div class="section-label">📅 Upcoming Matches</div>
+    {% for m in upcoming_matches %}
+    <div class="match-card">
+      <div class="match-card-head">
+        <span class="badge badge-blue">UPCOMING</span>
+        <span style="font-size:.75rem;color:var(--text-light)">{{ m.when }}</span>
+      </div>
+      <div class="match-teams">
+        <div class="match-team">
+          <img src="/static/logos/{{ m.abbr1 }}.png" alt="{{ m.abbr1 }}">
+          <div class="mt-name">{{ m.abbr1 }}</div>
+        </div>
+        <div class="match-vs">VS</div>
+        <div class="match-team">
+          <img src="/static/logos/{{ m.abbr2 }}.png" alt="{{ m.abbr2 }}">
+          <div class="mt-name">{{ m.abbr2 }}</div>
+        </div>
+      </div>
+      <div class="match-venue">📍 {{ m.venue }}</div>
+    </div>
+    {% endfor %}
+
+  </div>
+
+  <!-- ── RIGHT: POINTS TABLE ── -->
+  <div>
+    <div class="panel">
+      <div class="panel-header">
+        🏆 Points Table 2026
+        <span class="ph-badge">DEMO LIVE DATA</span>
+      </div>
+      <table class="pts-table">
+        <thead><tr><th>Pos</th><th>Team</th><th>Pts</th></tr></thead>
+        <tbody>
+          {% for row in points %}
+          <tr style="height:38px">
+            <td style="color:var(--text-dim)">{{ row.pos }}</td>
+            <td>
+              <div style="display:flex;align-items:center;gap:8px">
+                <img src="/static/logos/{{ row.abbr }}.png" style="height:{% if row.abbr=='PBKS' %}28px{% else %}22px{% endif %};width:28px;object-fit:contain" alt="">
+                <strong>{{ row.abbr }}</strong>
+              </div>
+            </td>
+            <td class="pts-num">{{ row.pts }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="panel" style="margin-top:18px;padding:14px;font-size:.78rem;color:var(--text-dim);line-height:1.6">
+      ℹ️ This Live Scores page currently shows <strong>demo / simulated</strong> data
+      so the UI is fully ready. To connect a real provider (e.g. CricAPI, Cricbuzz
+      unofficial API), replace <code>generate_mock_live_matches()</code> in
+      <code>app.py</code> with an API call — keep the same dictionary shape and
+      this page keeps working without changes.
+    </div>
+  </div>
+
+</div>
+
+<script>
+// Auto-refresh the live match card every 10 seconds via /api/live-scores
+let secondsLeft = 10;
+const timerEl = document.getElementById('refresh-timer');
+
+setInterval(() => {
+  secondsLeft -= 1;
+  if (timerEl) timerEl.textContent = secondsLeft;
+  if (secondsLeft <= 0) {
+    secondsLeft = 10;
+    refreshLiveScores();
+  }
+}, 1000);
+
+function refreshLiveScores() {
+  fetch('/api/live-scores')
+    .then(res => res.json())
+    .then(data => {
+      if (!data.live || !data.live.length) return;
+      const m = data.live[0];
+      const card = document.getElementById('live-card');
+      if (!card) return;
+
+      const scoreLines = card.querySelectorAll('.match-score-line');
+      if (scoreLines.length >= 2) {
+        scoreLines[0].textContent = m.innings1;
+        scoreLines[1].textContent = m.innings2;
+      }
+      const summary = card.querySelector('.match-summary');
+      if (summary) summary.textContent = '🎯 ' + m.summary;
+
+      const ballsWrap = card.querySelector('.over-balls');
+      if (ballsWrap) {
+        ballsWrap.innerHTML = '';
+        m.current_over_balls.forEach(b => {
+          const div = document.createElement('div');
+          div.className = 'ball-pill' + (b === '6' ? ' six' : (b === 'W' ? ' wicket' : ''));
+          div.textContent = b;
+          ballsWrap.appendChild(div);
+        });
+      }
+    })
+    .catch(err => console.error('Live score refresh failed:', err));
+}
+</script>
+{% endblock %}

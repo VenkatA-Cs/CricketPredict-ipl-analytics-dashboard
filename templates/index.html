@@ -1,0 +1,359 @@
+{% extends 'base.html' %}
+{% set active='predictor' %}
+{% block content %}
+
+<div class="two-col">
+
+  <!-- ── LEFT ── -->
+  <div>
+    <div class="panel">
+      <div class="panel-header">
+        🧠 AI Match Intelligence
+        {% if model_type %}
+        <span class="ph-badge">{{ model_type }}{% if model_acc %} · {{ model_acc }}% acc{% endif %}</span>
+        {% endif %}
+      </div>
+
+      <div style="padding:20px">
+
+        {% if error %}
+        <div class="error-msg">⚠️ {{ error }}</div>
+        {% endif %}
+
+        <form method="POST" action="/predict">
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Team 1</label>
+              <div class="select-wrap">
+                <select name="team1" id="team1" required>
+                  {% for t in teams %}
+                  <option value="{{ t }}" {% if sel_t1==t %}selected{% endif %}>{{ team_abbr.get(t,t) }} — {{ t }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Team 2</label>
+              <div class="select-wrap">
+                <select name="team2" id="team2" required>
+                  {% for t in teams %}
+                  <option value="{{ t }}" {% if sel_t2==t %}selected{% endif %}>{{ team_abbr.get(t,t) }} — {{ t }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Stadium / Venue</label>
+            <div class="select-wrap">
+              <select name="venue" id="venue" required>
+                <option value="">Select Venue</option>
+                {% for v in venues %}
+                <option value="{{ v }}" {% if sel_venue==v %}selected{% endif %}>{{ v }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Toss Winner</label>
+              <div class="select-wrap">
+                <select name="toss_winner" id="toss_winner" required>
+                  {% for t in teams %}
+                  <option value="{{ t }}" {% if sel_tw==t %}selected{% endif %}>{{ team_abbr.get(t,t) }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Toss Decision</label>
+              <div class="select-wrap">
+                <select name="toss_decision" required>
+                  <option value="bat"   {% if sel_td=='bat'   %}selected{% endif %}>🏏 Bat First</option>
+                  <option value="field" {% if sel_td=='field' %}selected{% endif %}>🥎 Field First</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <button type="submit" class="btn-run">⚡ RUN PREDICTION</button>
+        </form>
+
+        {% if weather %}
+        <div class="weather-card">
+          {% if weather.available %}
+          <img class="weather-icon" src="https://openweathermap.org/img/wn/{{ weather.icon }}@2x.png" alt="{{ weather.condition }}">
+          {% else %}
+          <div class="weather-icon" style="display:flex;align-items:center;justify-content:center;font-size:1.6rem">⛅</div>
+          {% endif %}
+          <div class="weather-main">
+            <div class="weather-temp">{{ weather.temp }}°C{% if weather.city %} — {{ weather.city }}{% endif %}</div>
+            <div class="weather-desc">{{ weather.description }}</div>
+            <div class="weather-meta">
+              <span>💧 Humidity {{ weather.humidity }}%</span>
+              <span>💨 Wind {{ weather.wind_speed }} m/s</span>
+            </div>
+          </div>
+          {% if not weather.available %}
+          <span class="badge badge-blue" title="Set OPENWEATHER_API_KEY for live data">DEMO</span>
+          {% endif %}
+        </div>
+        {% endif %}
+
+        {% if pitch %}
+        <div class="pitch-box">
+          <div class="pitch-type">🏟️ Pitch Report — {{ pitch.pitch_type }}</div>
+          {% for note in pitch.notes %}
+          <div class="pitch-note">• {{ note }}</div>
+          {% endfor %}
+          <div class="pitch-advice">💡 {{ pitch.bat_first_advice }}</div>
+        </div>
+        {% endif %}
+
+
+        {% if result %}
+        <div class="result-box">
+          <div class="winner-label">Predicted Winner</div>
+          <div class="winner-name">{{ team_abbr.get(result, result) }}</div>
+          <div class="winner-full">{{ result }}</div>
+          {% if confidence %}
+          <div class="conf-bar-wrap">
+            <div class="conf-bar" style="width:min({{ confidence }}%,100%)"></div>
+          </div>
+          <div class="conf-label">Model Confidence: <strong style="color:var(--accent)">{{ confidence }}%</strong></div>
+          {% endif %}
+          {% if sel_t1 and sel_t2 %}
+          <div class="match-mini-info">
+            {{ team_abbr.get(sel_t1,sel_t1) }} vs {{ team_abbr.get(sel_t2,sel_t2) }} &nbsp;·&nbsp; {{ sel_venue }}
+          </div>
+          {% endif %}
+        </div>
+
+        {% if model_breakdown %}
+        <div style="margin-top:14px;border-radius:10px;overflow:hidden;border:1px solid rgba(255,255,255,0.08)">
+          <div style="background:rgba(255,255,255,0.05);padding:10px 14px;font-size:.72rem;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--text-dim)">
+            🔍 Model Breakdown
+          </div>
+          <div style="display:flex;gap:0">
+            <div style="flex:1;padding:14px 12px;text-align:center;background:rgba(59,130,246,0.08);border-right:1px solid rgba(255,255,255,0.06)">
+              <div style="font-size:.68rem;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:#60a5fa;margin-bottom:6px">🤖 XGBoost</div>
+              <div style="font-size:1.1rem;font-weight:700;color:#e2e8f0;margin-bottom:4px">
+                {{ model_breakdown.xgb.winner if model_breakdown.xgb.winner == 'N/A' else team_abbr.get(model_breakdown.xgb.winner, model_breakdown.xgb.winner) }}
+              </div>
+              <div style="font-size:.75rem;color:#60a5fa">{{ model_breakdown.xgb.conf }}% confident</div>
+            </div>
+            <div style="flex:1;padding:14px 12px;text-align:center;background:rgba(52,211,153,0.08);border-right:1px solid rgba(255,255,255,0.06)">
+              <div style="font-size:.68rem;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:#34d399;margin-bottom:6px">🌲 Random Forest</div>
+              <div style="font-size:1.1rem;font-weight:700;color:#e2e8f0;margin-bottom:4px">
+                {{ model_breakdown.rf.winner if model_breakdown.rf.winner == 'N/A' else team_abbr.get(model_breakdown.rf.winner, model_breakdown.rf.winner) }}
+              </div>
+              <div style="font-size:.75rem;color:#34d399">{{ model_breakdown.rf.conf }}% confident</div>
+            </div>
+            <div style="flex:1;padding:14px 12px;text-align:center;background:rgba(251,191,36,0.08)">
+              <div style="font-size:.68rem;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:#fbbf24;margin-bottom:6px">⚡ Ensemble Final</div>
+              <div style="font-size:1.1rem;font-weight:700;color:#e2e8f0;margin-bottom:4px">
+                {{ team_abbr.get(result, result) }}
+              </div>
+              <div style="font-size:.75rem;color:#fbbf24">{{ confidence }}% confident</div>
+            </div>
+          </div>
+        </div>
+        {% endif %}
+
+        {% if cls_prob and sel_t1 and sel_t2 %}
+        {% set p1 = cls_prob.get(sel_t1, 0) %}
+        {% set p2 = cls_prob.get(sel_t2, 0) %}
+        {% if p1 or p2 %}
+        <div class="prob-section">
+          <div class="prob-label">Win Probability</div>
+          <div class="prob-bar-wrap">
+            <span class="prob-team" style="color:var(--accent);text-align:right">{{ team_abbr.get(sel_t1,sel_t1) }}</span>
+            <div class="prob-bar">
+              <div class="prob-t1" style="width:{{ p1 }}%"></div>
+              <div class="prob-t2" style="width:{{ p2 }}%"></div>
+            </div>
+            <span class="prob-team" style="color:#ef4444">{{ team_abbr.get(sel_t2,sel_t2) }}</span>
+          </div>
+          <div class="prob-pct"><span>{{ p1 }}%</span><span>{{ p2 }}%</span></div>
+        </div>
+        {% endif %}
+        {% endif %}
+
+        {% if insights %}
+        <div class="insights-box">
+          <div class="insights-title">🧠 AI Insights</div>
+          {% for ins in insights %}
+          <div class="insight-row">{{ ins }}</div>
+          {% endfor %}
+        </div>
+        {% endif %}
+
+        <div class="mini-stat-row">
+          {% if h2h and h2h.total > 0 %}
+          <div class="mini-stat">
+            <div style="font-size:.7rem;color:var(--text-dim);margin-bottom:8px;text-transform:uppercase;letter-spacing:.5px">⚔️ H2H All Time</div>
+            <div style="display:flex;justify-content:space-around">
+              <div>
+                <div class="msv">{{ h2h.t1_wins }}</div>
+                <div class="msl">{{ team_abbr.get(h2h.t1,h2h.t1) }}</div>
+              </div>
+              <div>
+                <div class="msv" style="color:var(--text-dim)">{{ h2h.total }}</div>
+                <div class="msl">Total</div>
+              </div>
+              <div>
+                <div class="msv" style="color:var(--red)">{{ h2h.t2_wins }}</div>
+                <div class="msl">{{ team_abbr.get(h2h.t2,h2h.t2) }}</div>
+              </div>
+            </div>
+          </div>
+          {% endif %}
+
+          {% if vstats and vstats.matches > 0 %}
+          <div class="mini-stat">
+            <div style="font-size:.7rem;color:var(--text-dim);margin-bottom:8px;text-transform:uppercase;letter-spacing:.5px">🏟️ Venue Stats</div>
+            <div style="display:flex;justify-content:space-around">
+              <div>
+                <div class="msv" style="color:var(--green)">{{ vstats.bat_pct }}%</div>
+                <div class="msl">Bat 1st Win</div>
+              </div>
+              <div>
+                <div class="msv">{{ vstats.matches }}</div>
+                <div class="msl">Matches</div>
+              </div>
+              <div>
+                <div class="msv" style="color:#a78bfa">{{ vstats.chase_pct }}%</div>
+                <div class="msl">Chase Win</div>
+              </div>
+            </div>
+          </div>
+          {% endif %}
+        </div>
+
+        {% endif %}
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ── RIGHT ── -->
+  <div>
+    <div class="panel">
+      <div class="panel-header">🏆 Points Table 2026</div>
+      <table class="pts-table">
+        <thead><tr><th>Pos</th><th>Team</th><th>Pts</th></tr></thead>
+        <tbody>
+          {% for row in points %}
+          <tr style="height:38px">
+            <td style="color:var(--text-dim)">{{ row.pos }}</td>
+            <td>
+              <div style="display:flex;align-items:center;gap:8px">
+                <img src="/static/logos/{{ row.abbr }}.png" style="height:{% if row.abbr=='PBKS' %}28px{% else %}22px{% endif %};width:28px;object-fit:contain" alt="">
+                <strong>{{ row.abbr }}</strong>
+              </div>
+            </td>
+            <td class="pts-num">{{ row.pts }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<!-- ── SPONSORS ── -->
+<div style="margin-top:24px;background:#fff;border:1px solid #e0e4ef;border-radius:10px;padding:24px 32px;box-shadow:0 2px 8px rgba(0,0,0,0.06)">
+  <div style="text-align:center;font-size:.72rem;font-weight:700;color:#999;letter-spacing:2px;text-transform:uppercase;margin-bottom:20px">Official Partners</div>
+  <div style="display:flex;align-items:center;justify-content:center;gap:40px;flex-wrap:wrap">
+    <div style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px">
+      <div style="font-size:.65rem;font-weight:700;color:#999;letter-spacing:1.5px;text-transform:uppercase">Title Sponsor</div>
+      <div style="height:65px;display:flex;align-items:center;justify-content:center">
+        <img src="/static/logos/tata-logo.png" alt="TATA" style="height:55px;object-fit:contain">
+      </div>
+    </div>
+    <div style="width:1px;height:80px;background:#e0e4ef"></div>
+    <div style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px">
+      <div style="font-size:.65rem;font-weight:700;color:#999;letter-spacing:1.5px;text-transform:uppercase">Official Broadcaster</div>
+      <div style="height:65px;display:flex;align-items:center;justify-content:center">
+        <img src="/static/logos/star-sports.png" alt="Star Sports" style="height:55px;object-fit:contain">
+      </div>
+    </div>
+    <div style="width:1px;height:80px;background:#e0e4ef"></div>
+    <div style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px">
+      <div style="font-size:.65rem;font-weight:700;color:#999;letter-spacing:1.5px;text-transform:uppercase">Premier Partner</div>
+      <div style="height:65px;display:flex;align-items:center;justify-content:center">
+        <img src="/static/logos/rupay.png" alt="RuPay" style="height:65px;object-fit:contain">
+      </div>
+    </div>
+    <div style="width:1px;height:80px;background:#e0e4ef"></div>
+    <div style="text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px">
+      <div style="font-size:.65rem;font-weight:700;color:#999;letter-spacing:1.5px;text-transform:uppercase">Official Digital Streaming Partner</div>
+      <div style="height:65px;display:flex;align-items:center;justify-content:center">
+        <img src="/static/logos/jio-hotstar.png" alt="JioHotstar" style="height:55px;object-fit:contain">
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const grounds = {
+  "Mumbai Indians":             "Wankhede Stadium",
+  "Chennai Super Kings":        "MA Chidambaram Stadium",
+  "Royal Challengers Bengaluru":"M Chinnaswamy Stadium",
+  "Kolkata Knight Riders":      "Eden Gardens",
+  "Rajasthan Royals":           "Sawai Mansingh Stadium",
+  "Delhi Capitals":             "Arun Jaitley Stadium",
+  "Punjab Kings":               "IS Bindra Stadium",
+  "Sunrisers Hyderabad":        "Rajiv Gandhi International Stadium",
+  "Lucknow Super Giants":       "Ekana Cricket Stadium",
+  "Gujarat Titans":             "Narendra Modi Stadium"
+};
+
+function updateVenue() {
+  const t1val = document.getElementById("team1").value;
+  const venueEl = document.getElementById("venue");
+  const v = grounds[t1val];
+  if (v) venueEl.value = v;
+}
+
+function updateTossWinner() {
+  const t1val = document.getElementById("team1").value;
+  const tossEl = document.getElementById("toss_winner");
+  if (tossEl) tossEl.value = t1val;
+}
+
+function ensureTeam2Different() {
+  const t1El = document.getElementById("team1");
+  const t2El = document.getElementById("team2");
+  if (t1El.value === t2El.value) {
+    for (let i = 0; i < t2El.options.length; i++) {
+      if (t2El.options[i].value !== t1El.value) {
+        t2El.selectedIndex = i;
+        break;
+      }
+    }
+  }
+}
+
+function onTeam1Change() {
+  ensureTeam2Different();
+  updateVenue();
+  updateTossWinner();
+}
+
+document.getElementById("team1").addEventListener("change", onTeam1Change);
+
+window.onload = function() {
+  const hasSel = "{{ sel_t1 }}" !== "";
+  if (!hasSel) {
+    ensureTeam2Different();
+    updateVenue();
+    updateTossWinner();
+  }
+};
+</script>
+{% endblock %}

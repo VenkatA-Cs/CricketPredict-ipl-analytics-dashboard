@@ -1,0 +1,167 @@
+{% extends 'base.html' %}
+{% set active='analysis' %}
+{% block content %}
+
+<!-- STAT CARDS -->
+<div class="stat-grid" style="margin-bottom:22px">
+  <div class="stat-card">
+    <div class="big">{{ toss_pct }}%</div>
+    <div class="desc">Toss winner<br>wins the match</div>
+  </div>
+  <div class="stat-card">
+    <div class="big" style="color:#10b981">{{ bat_pct }}%</div>
+    <div class="desc">Win rate when<br>choosing to BAT</div>
+  </div>
+  <div class="stat-card">
+    <div class="big" style="color:#a78bfa">{{ field_pct }}%</div>
+    <div class="desc">Win rate when<br>choosing to FIELD</div>
+  </div>
+</div>
+
+{% if model_type %}
+<div style="background:rgba(245,166,35,0.07);border:1px solid rgba(245,166,35,0.2);border-radius:10px;padding:12px 18px;margin-bottom:20px;display:flex;align-items:center;gap:12px">
+  <span style="font-size:1.2rem">🤖</span>
+  <span style="font-size:.85rem;color:var(--text-dim)">
+    Model: <strong style="color:var(--accent)">{{ model_type }}</strong>
+    {% if model_acc %} &nbsp;·&nbsp; Test Accuracy: <strong style="color:var(--accent)">{{ model_acc }}%</strong>{% endif %}
+    &nbsp;·&nbsp; Features: Recent Form, H2H, Venue Stats, Toss Impact
+  </span>
+</div>
+{% endif %}
+
+<div class="two-col">
+  <div>
+
+    <!-- TEAM WINS BAR CHART -->
+    <div class="panel" style="margin-bottom:20px">
+      <div class="panel-header">📊 Total Wins by Team (All Seasons)</div>
+      <div style="padding:20px">
+        <canvas id="winsChart" height="280"></canvas>
+      </div>
+    </div>
+
+    <!-- TOSS ANALYSIS CHART -->
+    <div class="two-col-equal" style="margin-bottom:20px">
+      <div class="panel">
+        <div class="panel-header">🪙 Toss Decision Impact</div>
+        <div style="padding:20px">
+          <canvas id="tossChart" height="200"></canvas>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-header">🏟️ Venue Win Leaders</div>
+        <table class="data-table">
+          <thead><tr><th>Venue</th><th>Top Team</th><th>Wins</th></tr></thead>
+          <tbody>
+            {% for v in venue_list %}
+            <tr>
+              <td style="font-size:.78rem;color:var(--text-dim)">{{ v.venue|truncate(28,true,'…') }}</td>
+              <td>
+                <div style="display:flex;align-items:center;gap:6px">
+                  <img src="/static/logos/{{ team_abbr.get(v.winner, v.winner) }}.png" style="height:20px;object-fit:contain" alt="">
+                  <strong style="font-size:.82rem">{{ team_abbr.get(v.winner, v.winner) }}</strong>
+                </div>
+              </td>
+              <td><span class="badge badge-gold">{{ v.wins }}</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- WIN RATE TABLE -->
+    <div class="panel">
+      <div class="panel-header">📋 Team Performance Summary</div>
+      <div style="padding:16px">
+        {% for t in team_wins %}
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
+          <img src="/static/logos/{{ t.abbr }}.png" alt="{{ t.abbr }}" style="height:28px;width:36px;object-fit:contain;flex-shrink:0">
+          <div style="width:44px;font-weight:700;font-size:.85rem;color:var(--accent)">{{ t.abbr }}</div>
+          <div style="flex:1;background:rgba(255,255,255,0.06);border-radius:5px;height:22px;position:relative;overflow:hidden">
+            <div style="width:{{ (t.wins / team_wins[0].wins * 100)|round }}%;background:{{ t.color }};opacity:0.8;height:22px;border-radius:5px;transition:width .8s"></div>
+            <span style="position:absolute;right:8px;top:50%;transform:translateY(-50%);font-size:.75rem;font-weight:700;color:#fff">{{ t.wins }}</span>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+  </div>
+
+  <!-- RIGHT -->
+  <div>
+    <div class="panel">
+      <div class="panel-header">🏆 Points Table 2026</div>
+      <table class="pts-table">
+        <thead><tr><th>Pos</th><th>Team</th><th>Pts</th></tr></thead>
+        <tbody>
+          {% for row in points %}
+          <tr style="height:38px">
+            <td style="color:var(--text-dim)">{{ row.pos }}</td>
+            <td>
+              <div style="display:flex;align-items:center;gap:8px">
+                <img src="/static/logos/{{ row.abbr }}.png" style="height:{% if row.abbr=='PBKS' %}28px{% else %}22px{% endif %};width:28px;object-fit:contain" alt="">
+                <strong>{{ row.abbr }}</strong>
+              </div>
+            </td>
+            <td class="pts-num">{{ row.pts }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+Chart.defaults.color = '#94a3b8';
+Chart.defaults.borderColor = 'rgba(255,255,255,0.06)';
+
+// ── Wins Bar Chart ──
+const winsData = {{ team_wins | tojson }};
+new Chart(document.getElementById('winsChart'), {
+  type: 'bar',
+  data: {
+    labels: winsData.map(d => d.abbr),
+    datasets:[{
+      label:'Total Wins',
+      data: winsData.map(d => d.wins),
+      backgroundColor: winsData.map(d => d.color + 'cc'),
+      borderColor: winsData.map(d => d.color),
+      borderWidth: 1,
+      borderRadius: 6,
+    }]
+  },
+  options:{
+    responsive:true,
+    plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>' '+c.raw+' wins'}}},
+    scales:{
+      x:{grid:{color:'rgba(255,255,255,0.05)'}},
+      y:{grid:{color:'rgba(255,255,255,0.05)'},beginAtZero:true}
+    }
+  }
+});
+
+// ── Toss Doughnut ──
+new Chart(document.getElementById('tossChart'), {
+  type:'doughnut',
+  data:{
+    labels:['Bat First Win','Field First Win','Other'],
+    datasets:[{
+      data:[{{ bat_pct }}, {{ field_pct }}, {{ 100 - bat_pct - field_pct }}],
+      backgroundColor:['rgba(16,185,129,0.7)','rgba(167,139,250,0.7)','rgba(255,255,255,0.1)'],
+      borderColor:['#10b981','#a78bfa','transparent'],
+      borderWidth:1
+    }]
+  },
+  options:{
+    responsive:true,
+    plugins:{
+      legend:{position:'bottom',labels:{boxWidth:12,padding:12}},
+      tooltip:{callbacks:{label:c=>` ${c.label}: ${c.raw}%`}}
+    }
+  }
+});
+</script>
+{% endblock %}

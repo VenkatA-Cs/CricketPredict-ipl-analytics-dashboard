@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CricPredict | IPL Analytics</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --navy:#1a3a6b;
+  --navy-dark:#14306b;
+  --gold:#d4a017;
+  --blue-pts:#1a56db;
+  --text:#1a1a2e;
+  --text-dim:#555;
+  --text-light:#888;
+  --border:#e0e4ef;
+  --white:#ffffff;
+  --bg:#f0f2f8;
+  --accent:#d4a017;
+  --accent2:#1a56db;
+  --green:#16a34a;
+  --red:#dc2626;
+  --radius:8px;
+  /* keep dark-theme variable names so child templates still work */
+  --bg2:var(--bg);
+  --bg3:#e8ecf5;
+  --card:var(--white);
+  --text-dim:#666;
+}
+
+body{
+  font-family:'Segoe UI',system-ui,sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  min-height:100vh;
+}
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:#e8ecf5}
+::-webkit-scrollbar-thumb{background:#aab4cc;border-radius:3px}
+
+/* ── NAV ── */
+nav{
+  background:var(--navy-dark);
+  border-bottom:4px solid var(--gold);
+  padding:0 40px;height:58px;
+  display:flex;align-items:center;justify-content:space-between;
+  position:sticky;top:0;z-index:100;
+  box-shadow:0 2px 8px rgba(0,0,0,0.18);
+}
+.nav-brand{
+  color:#fff;font-size:1.25rem;font-weight:900;
+  letter-spacing:1.5px;text-decoration:none;
+  display:flex;align-items:center;gap:8px;
+}
+.nav-brand span.brand-predict{color:var(--gold)}
+.nav-badge{display:none}
+.nav-links{display:flex;gap:2px}
+.nav-links a{
+  color:rgba(255,255,255,0.75);text-decoration:none;
+  padding:7px 18px;border-radius:4px;
+  font-size:.9rem;font-weight:600;
+  letter-spacing:.3px;
+  transition:all .18s;
+}
+.nav-links a:hover{color:#fff;background:rgba(255,255,255,0.1)}
+.nav-links a.active{color:#fff;font-weight:700}
+
+/* ── LOGOS BAR ── */
+.logos-bar{
+  background:var(--white);
+  border-bottom:3px solid var(--gold);
+  display:flex;align-items:center;
+  padding:10px 60px;gap:0;overflow-x:auto;
+}
+.logos-bar-divider{
+  width:1px;height:50px;
+  background:#d0d5e8;
+  flex-shrink:0;margin:0 24px;
+}
+.logos-bar img{
+  height:44px;object-fit:contain;
+  opacity:1;transition:.2s;flex-shrink:0;
+  margin:0 10px;
+}
+.logos-bar img:hover{transform:scale(1.1)}
+.ipl-logo{height:60px!important;margin:0!important}
+.pbks-logo{height:52px!important}
+
+/* ── PAGE ── */
+.page{max-width:1300px;margin:24px auto;padding:0 24px}
+
+/* ── PANEL ── */
+.panel{
+  background:var(--white);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  overflow:hidden;
+  box-shadow:0 2px 8px rgba(0,0,0,0.07);
+}
+.panel-header{
+  background:var(--navy-dark);
+  color:#fff;padding:13px 20px;
+  font-size:.88rem;font-weight:700;
+  letter-spacing:1px;text-transform:uppercase;
+  display:flex;align-items:center;justify-content:space-between;
+}
+.panel-header .ph-badge{
+  font-size:10px;background:rgba(255,255,255,0.15);
+  color:#fff;padding:3px 8px;border-radius:4px;
+  font-weight:600;letter-spacing:.5px;
+}
+
+/* ── POINTS TABLE ── */
+.pts-table{width:100%;border-collapse:collapse;font-size:.88rem}
+.pts-table thead tr{background:#f4f6fb}
+.pts-table th{
+  padding:10px 16px;font-weight:700;color:var(--text);
+  text-align:left;font-size:.78rem;text-transform:uppercase;letter-spacing:.6px;
+  border-bottom:2px solid var(--border);
+}
+.pts-table td{padding:10px 16px;border-bottom:1px solid var(--border);color:var(--text)}
+.pts-table tbody tr:hover td{background:#f8f9fd}
+.pts-num{color:var(--blue-pts);font-weight:800;font-size:.95rem}
+
+/* ── FORM ── */
+.form-group{margin-bottom:16px;padding-top:2px}
+.form-group label{
+  display:block;font-size:.72rem;font-weight:700;
+  color:var(--text);letter-spacing:.8px;
+  margin-bottom:6px;text-transform:uppercase;
+}
+select,input{
+  width:100%;padding:10px 14px;
+  background:var(--white);
+  border:1.5px solid #c8cfe0;
+  border-radius:6px;font-size:.92rem;
+  color:var(--text);appearance:none;cursor:pointer;transition:.2s;
+}
+select:focus,input:focus{
+  border-color:var(--navy);outline:none;
+  box-shadow:0 0 0 3px rgba(26,58,107,0.1);
+}
+.select-wrap{position:relative;margin-top:2px}
+.select-wrap::after{
+  content:'▾';position:absolute;right:14px;top:50%;
+  transform:translateY(-50%);color:var(--text-dim);
+  pointer-events:none;font-size:.85rem;
+}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+
+/* ── BUTTON ── */
+.btn-run{
+  width:100%;padding:14px;
+  background:var(--navy-dark);
+  color:#fff;border:none;border-radius:6px;
+  font-size:.92rem;font-weight:800;
+  letter-spacing:1.5px;cursor:pointer;transition:.2s;
+  margin-top:4px;text-transform:uppercase;
+}
+.btn-run:hover{background:#0f2550;transform:translateY(-1px);box-shadow:0 4px 16px rgba(20,48,107,0.3)}
+.btn-run:active{transform:translateY(0)}
+
+/* ── RESULT BOX ── */
+.result-box{
+  background:var(--navy-dark);
+  border:2px solid var(--gold);
+  border-radius:var(--radius);padding:24px;
+  text-align:center;margin-top:18px;
+}
+.winner-label{font-size:.72rem;color:var(--gold);letter-spacing:2px;text-transform:uppercase;margin-bottom:6px;font-weight:700}
+.winner-name{font-size:3rem;font-weight:900;color:#fff;line-height:1}
+.winner-full{font-size:.88rem;color:rgba(255,255,255,0.6);margin:6px 0 14px}
+.conf-bar-wrap{background:rgba(255,255,255,0.15);border-radius:6px;height:8px;max-width:220px;margin:0 auto}
+.conf-bar{height:8px;border-radius:6px;background:var(--gold);transition:width .8s ease}
+.conf-label{font-size:.82rem;color:rgba(255,255,255,0.6);margin-top:8px}
+.match-mini-info{
+  margin-top:12px;font-size:.8rem;
+  color:rgba(255,255,255,0.5);padding:8px 14px;
+  background:rgba(255,255,255,0.07);
+  border-radius:6px;display:inline-block;
+}
+
+/* ── WIN PROB BAR ── */
+.prob-section{margin-top:16px}
+.prob-label{font-size:.72rem;color:var(--text-dim);text-transform:uppercase;letter-spacing:.8px;margin-bottom:8px}
+.prob-bar-wrap{display:flex;align-items:center;gap:8px;font-size:.82rem}
+.prob-team{width:40px;font-weight:700;font-size:.82rem;color:var(--text)}
+.prob-bar{flex:1;background:#e4e8f2;border-radius:6px;overflow:hidden;height:18px;display:flex}
+.prob-t1{background:var(--navy);height:18px;transition:width .8s}
+.prob-t2{background:#dc2626;height:18px;transition:width .8s}
+.prob-pct{display:flex;justify-content:space-between;padding:3px 48px 0;font-size:.75rem;color:var(--text-dim)}
+
+/* ── AI INSIGHTS ── */
+.insights-box{
+  margin-top:14px;
+  background:#f0f4ff;
+  border:1px solid #c5d0ee;
+  border-radius:8px;padding:14px;
+}
+.insights-title{font-size:.72rem;color:var(--navy);text-transform:uppercase;letter-spacing:.8px;margin-bottom:10px;font-weight:700}
+.insight-row{
+  font-size:.82rem;color:var(--text-dim);
+  padding:5px 0;border-bottom:1px solid #e0e6f5;
+}
+.insight-row:last-child{border-bottom:none}
+
+/* ── MINI STAT BOX ── */
+.mini-stat-row{display:flex;gap:10px;margin-top:12px}
+.mini-stat{
+  flex:1;background:#f4f6fb;
+  border:1px solid var(--border);border-radius:8px;
+  padding:12px;text-align:center;
+}
+.mini-stat .msv{font-size:1.4rem;font-weight:800;color:var(--navy)}
+.mini-stat .msl{font-size:.7rem;color:var(--text-dim);margin-top:3px;text-transform:uppercase;letter-spacing:.5px}
+
+/* ── TABLES ── */
+.data-table{width:100%;border-collapse:collapse;font-size:.85rem}
+.data-table thead tr{background:#f4f6fb}
+.data-table th{padding:11px 14px;font-weight:700;color:var(--text);text-align:left;font-size:.75rem;text-transform:uppercase;letter-spacing:.5px;border-bottom:2px solid var(--border)}
+.data-table td{padding:10px 14px;border-bottom:1px solid var(--border);vertical-align:middle;color:var(--text)}
+.data-table tbody tr:hover td{background:#f8f9fd}
+
+/* ── BADGES ── */
+.badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:.75rem;font-weight:700}
+.badge-gold{background:rgba(212,160,23,0.15);color:#9a6f00;border:1px solid rgba(212,160,23,0.3)}
+.badge-blue{background:rgba(26,86,219,0.1);color:#1a56db;border:1px solid rgba(26,86,219,0.2)}
+.badge-green{background:rgba(22,163,74,0.1);color:#16a34a;border:1px solid rgba(22,163,74,0.2)}
+.badge-red{background:rgba(220,38,38,0.1);color:#dc2626;border:1px solid rgba(220,38,38,0.2)}
+
+/* ── STAT CARDS ── */
+.stat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:22px}
+.stat-card{
+  background:var(--white);border:1px solid var(--border);
+  border-radius:var(--radius);padding:20px;text-align:center;
+  transition:.2s;box-shadow:0 1px 4px rgba(0,0,0,0.06);
+}
+.stat-card:hover{border-color:#aab4cc;transform:translateY(-2px);box-shadow:0 4px 16px rgba(0,0,0,0.1)}
+.stat-card .big{font-size:2rem;font-weight:900;color:var(--navy)}
+.stat-card .desc{font-size:.75rem;color:var(--text-dim);margin-top:6px;line-height:1.5}
+
+/* ── WIN BAR ── */
+.win-bar-bg{background:#e4e8f2;border-radius:4px;height:7px;width:100%}
+.win-bar{height:7px;border-radius:4px;background:var(--navy)}
+
+/* ── FORM DOTS ── */
+.form-dot{
+  display:inline-block;width:18px;height:18px;
+  border-radius:50%;font-size:.65rem;font-weight:800;
+  line-height:18px;text-align:center;
+}
+.form-w{background:rgba(22,163,74,0.15);color:#16a34a;border:1px solid rgba(22,163,74,0.25)}
+.form-l{background:rgba(220,38,38,0.1);color:#dc2626;border:1px solid rgba(220,38,38,0.2)}
+
+/* ── ERROR ── */
+.error-msg{background:#fff0f0;color:#dc2626;border:1px solid #fecdcd;padding:10px 16px;border-radius:8px;margin-bottom:14px;font-size:.85rem}
+
+/* ── WEATHER / PITCH CARD ── */
+.weather-card{
+  display:flex;align-items:center;gap:14px;
+  background:#f4f6fb;border:1px solid var(--border);
+  border-radius:8px;padding:14px;margin-top:12px;
+}
+.weather-icon{width:46px;height:46px;flex-shrink:0}
+.weather-main{flex:1}
+.weather-temp{font-size:1.3rem;font-weight:800;color:var(--navy)}
+.weather-desc{font-size:.78rem;color:var(--text-dim);text-transform:capitalize}
+.weather-meta{display:flex;gap:14px;margin-top:4px;font-size:.72rem;color:var(--text-light)}
+.pitch-box{
+  margin-top:10px;background:#fffaf0;border:1px solid #f0dcb0;
+  border-radius:8px;padding:12px 14px;
+}
+.pitch-type{font-size:.78rem;font-weight:800;color:#9a6f00;text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px}
+.pitch-note{font-size:.8rem;color:var(--text-dim);padding:3px 0;line-height:1.4}
+.pitch-advice{
+  margin-top:8px;font-size:.8rem;font-weight:700;color:var(--navy);
+  background:#eef2fb;padding:8px 10px;border-radius:6px;
+}
+
+/* ── LIVE SCORES ── */
+.live-badge{
+  display:inline-flex;align-items:center;gap:6px;
+  background:rgba(220,38,38,0.1);color:var(--red);
+  font-size:.7rem;font-weight:800;letter-spacing:1px;
+  padding:4px 10px;border-radius:20px;text-transform:uppercase;
+}
+.live-dot{width:8px;height:8px;border-radius:50%;background:var(--red);animation:pulse 1.4s infinite}
+@keyframes pulse{0%{opacity:1}50%{opacity:.3}100%{opacity:1}}
+.match-card{
+  background:var(--white);border:1px solid var(--border);
+  border-radius:10px;padding:18px 20px;margin-bottom:16px;
+  box-shadow:0 2px 8px rgba(0,0,0,0.06);
+}
+.match-card-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.match-teams{display:flex;align-items:center;justify-content:center;gap:18px;margin:14px 0}
+.match-team{display:flex;flex-direction:column;align-items:center;gap:6px;flex:1}
+.match-team img{height:48px;object-fit:contain}
+.match-team .mt-name{font-weight:800;font-size:1.05rem;color:var(--text)}
+.match-vs{font-size:.85rem;font-weight:700;color:var(--text-light)}
+.match-score-line{font-size:.85rem;color:var(--text-dim);text-align:center;margin-top:2px}
+.match-summary{
+  margin-top:10px;text-align:center;font-size:.85rem;font-weight:700;
+  color:var(--navy);background:#eef2fb;padding:8px;border-radius:6px;
+}
+.match-venue{font-size:.75rem;color:var(--text-light);text-align:center;margin-top:8px}
+.over-balls{display:flex;justify-content:center;gap:6px;margin-top:10px}
+.ball-pill{
+  width:26px;height:26px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:.72rem;font-weight:800;color:#fff;background:var(--navy);
+}
+.ball-pill.six{background:var(--green)}
+.ball-pill.wicket{background:var(--red)}
+.section-label{
+  font-size:.72rem;font-weight:800;letter-spacing:1.5px;
+  text-transform:uppercase;color:var(--text-dim);margin:18px 0 10px;
+}
+
+/* ── LAYOUT ── */
+.two-col{display:grid;grid-template-columns:1fr 340px;gap:22px;align-items:start}
+.two-col-equal{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
+
+@media(max-width:900px){
+  .two-col,.two-col-equal,.form-row,.stat-grid{grid-template-columns:1fr}
+  nav{padding:0 16px}
+  .logos-bar{padding:8px 16px;justify-content:flex-start}
+  .page{padding:0 12px;margin:16px auto}
+}
+</style>
+</head>
+<body>
+
+<nav>
+  <a class="nav-brand" href="/">CRIC<span class="brand-predict">PREDICT</span></a>
+  <div class="nav-links">
+    <a href="/"        {% if active=='predictor' %}class="active"{% endif %}>Predictor</a>
+    <a href="/teams"   {% if active=='teams'     %}class="active"{% endif %}>Teams</a>
+    <a href="/match-center" {% if active=='match_center' %}class="active"{% endif %}>Match Center</a>
+    <a href="/live-scores" {% if active=='live'  %}class="active"{% endif %}>Live Scores</a>
+    <a href="/history" {% if active=='history'   %}class="active"{% endif %}>History</a>
+    <a href="/analysis"{% if active=='analysis'  %}class="active"{% endif %}>Analysis</a>
+  </div>
+</nav>
+
+<div class="logos-bar">
+  <img src="/static/logos/ipl-logo.png" class="ipl-logo" alt="IPL">
+  <div class="logos-bar-divider"></div>
+  <img src="/static/logos/CSK.png"  alt="CSK">
+  <img src="/static/logos/MI.png"   alt="MI">
+  <img src="/static/logos/RCB.png"  alt="RCB">
+  <img src="/static/logos/KKR.png"  alt="KKR">
+  <img src="/static/logos/RR.png"   alt="RR">
+  <img src="/static/logos/DC.png"   alt="DC">
+  <img src="/static/logos/PBKS.png" alt="PBKS" class="pbks-logo">
+  <img src="/static/logos/SRH.png"  alt="SRH">
+  <img src="/static/logos/LSG.png"  alt="LSG">
+  <img src="/static/logos/GT.png"   alt="GT">
+</div>
+
+<div class="page">
+{% block content %}{% endblock %}
+</div>
+
+</body>
+</html>
