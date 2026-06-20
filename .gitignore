@@ -1,5 +1,26 @@
-venv/ 
-__pycache__/ 
-*.pyc 
-*.pyo 
-.env 
+# Virtual Environment
+venv/
+env/
+
+# Python Cache
+__pycache__/
+*.pyc
+*.pyo
+
+# ML Model (large file)
+*.pkl
+*.h5
+
+# Database
+*.db
+*.sqlite3
+
+# Data files
+*.csv
+
+# Environment variables
+.env
+
+# OS
+.DS_Store
+Thumbs.db
